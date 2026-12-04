@@ -33,5 +33,6 @@ No analytics. Your preferences stay in your browser. Protected (DRM) content can
 1. 01-video-control.png — Your video. Your pace.
 2. 02-save-your-way.png — All tabs, Per tab or Per site.
 3. 03-every-tool.png — What each tool is for.
+4. 04-hold-for-2x.png — Hold Space or the mouse button to skim.
 
 Regenerate with `npm run build` followed by `node scripts/presentation.js`.

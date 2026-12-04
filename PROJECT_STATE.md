@@ -1,5 +1,7 @@
 # Project state
 
+- 2026-12-04 / v0.9.0 release preparation: README rewritten under the name "VidTune - Speed & Volume", presentation images regenerated (fourth image for hold for 2×, captured from the real badge), release v0.9.0 prepared. ROADMAP.md still describes 0.8.2 and was not updated.
+
 - 2026-12-04: the owner tested the v0.9.0 build, reported that it works well and asked for it to be published to GitHub. No GitHub release or store upload was made at that point.
 
 - 2026-12-04 / v0.9.0 hold gesture (unreleased): `src/hold.js` gives hold-Space / hold-mouse 2× on any player (skips YouTube hosts, which have it natively). 500 ms threshold; taps stay native; key repeats are swallowed; the releasing keyup/click is swallowed and a pause right after release is undone. Live media is only sped up with 3 s buffered ahead. `settings.holdSpeed` (default true) in Settings. Verified with 57 unit tests and a generic toggle-on-every-keydown player in Chrome and Firefox; Twitch and YouCine not tested live. Chrome automation reports held keys with repeat=false.
