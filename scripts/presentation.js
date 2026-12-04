@@ -49,7 +49,6 @@ try {
   await driver.get(`${root}/options.html`);
   await driver.wait(async () => await driver.executeScript('return document.querySelectorAll("#key-decrease option").length>1'), 5000);
   await shot('section[aria-labelledby="shortcuts-title"]', 'shortcuts');
-  await shot('section[aria-labelledby="hold-title"]', 'hold-setting');
   await shot('section[aria-labelledby="site-title"]', 'site-settings');
 
   const data = async path => `data:image/png;base64,${(await readFile(path)).toString('base64')}`;
@@ -59,15 +58,13 @@ try {
   const logo = `data:image/svg+xml;base64,${(await readFile('icons/icon.svg')).toString('base64')}`;
   const rows = list => `<dl>${list.map(([term, text]) => `<div><dt>${term}</dt><dd>${text}</dd></div>`).join('')}</dl>`;
   const scenes = [
-    ['01-video-control', 'Video controls', 'Your video.', 'Your pace.', '<p>Speed up. Turn it up.<br>Keep it simple.</p>',
-      [['0.1×–16×', 'speed'], ['up to 300%', 'volume'], ['Hold', 'Space or mouse for 2×'], ['PiP', 'Picture-in-Picture']], 'Compact controls. No analytics.', popup],
-    ['02-save-your-way', 'Your settings', 'Save it', 'your way.', '<p>Speed and volume stay saved,<br>even after a browser restart.</p>',
+    ['01-save-your-way', 'Your settings', 'Save it', 'your way.', '<p>Speed and volume stay saved,<br>even after a browser restart.</p>',
       [['All tabs', 'One setting everywhere'], ['Per tab', 'Each tab on its own'], ['Per site', 'Each website remembered']], 'One click to switch.', perSite],
-    ['03-every-tool', 'One panel', 'Every tool', 'has a job.', '',
+    ['02-every-tool', 'One panel', 'Every tool', 'has a job.', '',
       [['Speed', 'Skim lectures or catch details'], ['Boost', 'Make quiet videos loud enough'], ['Audio mono', 'Both channels in both ears'],
         ['Hold 2×', 'Skim ahead, release to return'], ['PiP', 'Watch while you do other things'], ['A · D · Q', 'Keys you can change']],
       'Your preferences stay in your browser.', popup],
-    ['04-hold-for-2x', 'Hold for 2×', 'Hold to', 'skim.', '<p>Press and hold on the video.<br>Let go to return to your pace.</p>',
+    ['03-hold-for-2x', 'Hold for 2×', 'Hold to', 'skim.', '<p>Press and hold on the video.<br>Let go to return to your pace.</p>',
       [['Space', 'Hold for 2×'], ['Mouse', 'Hold on the video for 2×'], ['Tap', 'Play and pause as usual']], 'Can be turned off in Settings.', held, 600]
   ];
   for (const [index, [name, tag, title, subtitle, text, list, note, image, width = 400]] of scenes.entries()) {
