@@ -7,8 +7,7 @@ const actions = new Set(['INCREASE', 'DECREASE', 'RESET', 'SEEK_BACKWARD', 'SEEK
 const sessionReady = (async () => {
   const { volumeSessionReady } = await api.storage.session.get('volumeSessionReady');
   if (volumeSessionReady) return;
-  const { settings, savedVolumeTabs = {} } = await api.storage.local.get(['settings', 'savedVolumeTabs']);
-  if (settings) await api.storage.local.set({ settings: { ...settings, volume: 1 } });
+  const { savedVolumeTabs = {} } = await api.storage.local.get('savedVolumeTabs');
   const tabs = await api.tabs.query({});
   await api.storage.session.set({ volumeSessionReady: true, restoreVolumeTabs: savedVolumeTabs,
     restoreVolumeTabIds: tabs.map((tab) => tab.id) });
@@ -88,6 +87,7 @@ function changeScopes(update) {
 }
 
 api.tabs.onRemoved.addListener((tabId, info) => {
+  forgetMediaAudio(tabId);
   changeScopes(async (scopes) => {
     delete scopes[tabId];
     // Closing a browser window must not erase its restorable tab preferences.
@@ -105,13 +105,85 @@ api.tabs.onUpdated.addListener((tabId, change) => {
   }).catch(() => {});
 });
 
-api.tabs.onMoved.addListener(() => {
-  changeScopes(async (scopes) => {
-    await rememberPositions(scopes);
-  }).catch(() => {});
+// Opening, moving or detaching a tab shifts the positions used to match tabs after a restart.
+for (const event of [api.tabs.onMoved, api.tabs.onCreated, api.tabs.onAttached]) {
+  event?.addListener(() => {
+    changeScopes(async (scopes) => {
+      await rememberPositions(scopes);
+    }).catch(() => {});
+  });
+}
+
+const clampSpeed = (value) => Math.max(0.1, Math.min(16, Number(value) || 1));
+const clampVolume = (value) => Math.max(0, Math.min(3, Number(value) || 0));
+
+// Switching modes must not make the current tab jump: if the new mode has nothing
+// saved for this tab or site yet, it starts with what the tab is using now.
+async function changeMode(scopes, mode, tabId) {
+  const { settings = {} } = await api.storage.local.get('settings');
+  const previous = settings.scopeMode ?? 'all';
+  let host = null;
+  if (Number.isInteger(tabId)) {
+    const tab = await api.tabs.get(tabId);
+    let url = tab.url;
+    if (!url) url = (await api.webNavigation.getAllFrames({ tabId }))?.find((frame) => frame.frameId === 0)?.url;
+    if (/^https?:/.test(url ?? '')) host = new URL(url).hostname.toLowerCase();
+  }
+  const current = previous === 'tab' ? scopes[tabId] ?? {}
+    : previous === 'site' ? { speed: settings.siteSpeeds?.[host], volume: settings.siteVolumes?.[host] }
+      : { speed: settings.speed, volume: settings.volume };
+  const changed = Object.fromEntries(Object.entries({ speed: current.speed, volume: current.volume })
+    .filter(([, value]) => value != null && value !== 1));
+  const next = { ...settings, scopeMode: mode };
+  if (mode === 'tab' && Number.isInteger(tabId) && !scopes[tabId] && Object.keys(changed).length) {
+    scopes[tabId] = changed;
+    await rememberScope(tabId, scopes[tabId]);
+  }
+  if (mode === 'site' && host && settings.siteSpeeds?.[host] == null && settings.siteVolumes?.[host] == null) {
+    if (changed.speed != null) next.siteSpeeds = { ...settings.siteSpeeds, [host]: changed.speed };
+    if (changed.volume != null) next.siteVolumes = { ...settings.siteVolumes, [host]: changed.volume };
+  }
+  await api.storage.session.set({ volumeScopes: scopes });
+  await api.storage.local.set({ settings: next });
+  return { mode };
+}
+
+// A player's volume can only be boosted if its server lets the page read the audio. For the tab
+// that asked, add that permission to audio and video downloads only (never to page requests).
+async function allowMediaAudio(tabId) {
+  if (!api.declarativeNetRequest) return { allowed: false };
+  await api.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [tabId],
+    addRules: [{
+      id: tabId, priority: 1,
+      action: { type: 'modifyHeaders', responseHeaders: [{ header: 'access-control-allow-origin', operation: 'set', value: '*' }] },
+      condition: { tabIds: [tabId], resourceTypes: ['media'] }
+    }]
+  });
+  return { allowed: true };
+}
+
+function forgetMediaAudio(tabId) {
+  api.declarativeNetRequest?.updateSessionRules({ removeRuleIds: [tabId] }).catch(() => {});
+}
+
+// Loading another page in the tab ends the permission.
+api.webNavigation?.onCommitted?.addListener(({ tabId, frameId }) => {
+  if (frameId === 0) forgetMediaAudio(tabId);
 });
 
+// In Per tab mode the other frames of the tab (embedded players) must follow a save too.
+async function syncOtherFrames(tabId, sourceFrame) {
+  const frames = await api.webNavigation?.getAllFrames({ tabId }) ?? [];
+  await Promise.allSettled(frames.filter(({ frameId }) => frameId !== sourceFrame)
+    .map(({ frameId }) => api.tabs.sendMessage(tabId, { type: 'SYNC_VOLUME_SCOPE' }, { frameId })));
+}
+
 api.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type === 'ALLOW_MEDIA_AUDIO' && sender.tab?.id) {
+    allowMediaAudio(sender.tab.id).then(respond, (error) => respond({ allowed: false, error: String(error) }));
+    return true;
+  }
   if (message?.type === 'GET_VOLUME_SCOPE') {
     const task = scopeWrites.then(async () => {
       const scopes = await volumeScopes();
@@ -119,33 +191,29 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
       await restoreScope(tabId, scopes, sender.tab);
       let siteHost = null;
       try { siteHost = new URL(sender.tab?.url).hostname.toLowerCase(); } catch { /* No web tab. */ }
-      return { active: Object.hasOwn(scopes, tabId), volume: scopes[tabId]?.volume ?? 1, speed: scopes[tabId]?.speed, siteHost };
+      return { active: Object.hasOwn(scopes, tabId), volume: scopes[tabId]?.volume, speed: scopes[tabId]?.speed, siteHost };
     });
     scopeWrites = task.catch(() => {});
     task.then(respond, (error) => respond({ error: String(error) }));
     return true;
   }
-  if (message?.type === 'SET_VOLUME_SCOPE' && Number.isInteger(message.tabId)) {
-    changeScopes(async (scopes) => {
-      if (message.enabled) {
-        scopes[message.tabId] = { volume: Math.max(0, Math.min(3, Number(message.volume) || 0)),
-          speed: Math.max(0.1, Math.min(16, Number(message.speed) || 1)) };
-      } else {
-        delete scopes[message.tabId];
-      }
-      await rememberScope(message.tabId, scopes[message.tabId]);
-      return { active: Object.hasOwn(scopes, message.tabId), ...scopes[message.tabId] };
-    }).then(respond, (error) => respond({ error: String(error) }));
+  if (message?.type === 'SET_SCOPE_MODE' && ['all', 'tab', 'site'].includes(message.mode)) {
+    changeScopes((scopes) => changeMode(scopes, message.mode, message.tabId))
+      .then(respond, (error) => respond({ error: String(error) }));
     return true;
   }
   if (['SAVE_SCOPED_VOLUME', 'SAVE_SCOPED_SPEED'].includes(message?.type) && sender.tab?.id) {
     changeScopes(async (scopes) => {
-      if (!Object.hasOwn(scopes, sender.tab.id)) return { active: false };
-      if (message.type === 'SAVE_SCOPED_SPEED') scopes[sender.tab.id].speed = Math.max(0.1, Math.min(16, Number(message.speed) || 1));
-      else scopes[sender.tab.id].volume = Math.max(0, Math.min(3, Number(message.volume) || 0));
-      await rememberScope(sender.tab.id, scopes[sender.tab.id]);
+      // Only values the user actually set are stored; the others stay at the player default.
+      const scope = scopes[sender.tab.id] ??= {};
+      if (message.type === 'SAVE_SCOPED_SPEED') scope.speed = clampSpeed(message.speed);
+      else scope.volume = clampVolume(message.volume);
+      await rememberScope(sender.tab.id, scope);
       return { active: true };
-    }).then(respond, (error) => respond({ error: String(error) }));
+    }).then((result) => {
+      respond(result);
+      syncOtherFrames(sender.tab.id, sender.frameId ?? 0).catch(() => {});
+    }, (error) => respond({ error: String(error) }));
     return true;
   }
   if (!sender.tab?.id) return;

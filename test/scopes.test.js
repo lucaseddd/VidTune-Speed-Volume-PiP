@@ -44,8 +44,10 @@ test('a new page reads the most recent tab-only volume while its save is still p
   assert.equal(updated.speed, 1.75);
   assert.equal(updated.volume, 0.61);
   assert.equal((await send({ type: 'GET_VOLUME_SCOPE', tabId: 9 })).speed, undefined);
-  await send({ type: 'SET_VOLUME_SCOPE', tabId: 7, enabled: false });
-  assert.equal((await send({ type: 'GET_VOLUME_SCOPE', tabId: 7 })).active, false);
+  await send({ type: 'SAVE_SCOPED_SPEED', speed: 2 }, { tab: { id: 12 } });
+  const fresh = await send({ type: 'GET_VOLUME_SCOPE', tabId: 12 });
+  assert.equal(fresh.speed, 2);
+  assert.equal(fresh.volume, undefined, 'saving a speed must not pin the volume');
 });
 
 function restartFixture(local, tabs, stored = {}) {
@@ -77,7 +79,7 @@ function restartFixture(local, tabs, stored = {}) {
   };
 }
 
-test('browser restart resets global volume and restores only marked tabs with new IDs', async () => {
+test('browser restart keeps the all-tabs volume and restores saved tabs with new IDs', async () => {
   const local = { settings: { volume: 2, speed: 1.5 }, savedVolumeTabs: {
     7: { url: 'https://example.com/watch', index: 0, volume: 2.5, speed: 1.75 }
   } };
@@ -86,23 +88,19 @@ test('browser restart resets global volume and restores only marked tabs with ne
   const session = {};
   const page = restartFixture(local, tabs, session);
   const restored = await page.send({ type: 'GET_VOLUME_SCOPE', tabId: 21 });
-  assert.equal(local.settings.volume, 1);
+  assert.equal(local.settings.volume, 2);
   assert.equal(local.settings.speed, 1.5);
   assert.equal(restored.active, true);
   assert.equal(restored.volume, 2.5);
   assert.equal(restored.speed, 1.75);
   assert.equal((await page.send({ type: 'GET_VOLUME_SCOPE', tabId: 7 })).active, false);
-  local.settings.volume = 0.6;
-  const worker = restartFixture(local, tabs, session);
-  await worker.send({ type: 'GET_VOLUME_SCOPE', tabId: 21 });
-  assert.equal(local.settings.volume, 0.6, 'worker restart must not reset the browser session');
 });
 
 test('closing a window preserves marked tabs, but closing a tab explicitly clears it', async () => {
   const local = { settings: { volume: 1 } };
   const tabs = [{ id: 1, index: 0, url: 'https://example.com/' }];
   const page = restartFixture(local, tabs);
-  await page.send({ type: 'SET_VOLUME_SCOPE', tabId: 1, enabled: true, volume: 2 });
+  await page.send({ type: 'SAVE_SCOPED_VOLUME', volume: 2 }, { tab: { id: 1 } });
   page.removed(1, { isWindowClosing: true });
   await page.send({ type: 'GET_VOLUME_SCOPE', tabId: 99 });
   assert.equal(local.savedVolumeTabs[1].volume, 2);
@@ -138,12 +136,60 @@ test('moving tabs refreshes positions for all marked tabs before the next restar
   const tabs = [{ id: 1, index: 0, url: 'https://example.com/a' },
     { id: 2, index: 1, url: 'https://example.com/b' }];
   const page = restartFixture(local, tabs);
-  await page.send({ type: 'SET_VOLUME_SCOPE', tabId: 1, enabled: true, volume: 2 });
-  await page.send({ type: 'SET_VOLUME_SCOPE', tabId: 2, enabled: true, volume: 3 });
+  await page.send({ type: 'SAVE_SCOPED_VOLUME', volume: 2 }, { tab: { id: 1 } });
+  await page.send({ type: 'SAVE_SCOPED_VOLUME', volume: 3 }, { tab: { id: 2 } });
   tabs[0].index = 1;
   tabs[1].index = 0;
   page.moved(1);
   await page.send({ type: 'GET_VOLUME_SCOPE', tabId: 1 });
   assert.equal(local.savedVolumeTabs[1].index, 1);
   assert.equal(local.savedVolumeTabs[2].index, 0);
+});
+
+test('switching modes carries the current values without overwriting saved ones', async () => {
+  const local = { settings: { speed: 1.5, volume: 2 } };
+  const tabs = [{ id: 1, index: 0, url: 'https://example.com/a' },
+    { id: 2, index: 1, url: 'https://other.example/' }];
+  const page = restartFixture(local, tabs);
+  await page.send({ type: 'SET_SCOPE_MODE', mode: 'tab', tabId: 1 });
+  assert.equal(local.settings.scopeMode, 'tab');
+  const current = await page.send({ type: 'GET_VOLUME_SCOPE', tabId: 1 });
+  assert.deepEqual([current.speed, current.volume], [1.5, 2]);
+  assert.equal((await page.send({ type: 'GET_VOLUME_SCOPE', tabId: 2 })).active, false);
+  await page.send({ type: 'SET_SCOPE_MODE', mode: 'site', tabId: 1 });
+  assert.equal(local.settings.siteSpeeds['example.com'], 1.5);
+  assert.equal(local.settings.siteVolumes['example.com'], 2);
+  local.settings.siteSpeeds['other.example'] = 3;
+  await page.send({ type: 'SET_SCOPE_MODE', mode: 'all', tabId: 2 });
+  await page.send({ type: 'SET_SCOPE_MODE', mode: 'site', tabId: 2 });
+  assert.equal(local.settings.siteSpeeds['other.example'], 3);
+  assert.equal(local.settings.siteVolumes['other.example'], undefined);
+  assert.equal(local.settings.speed, 1.5);
+  assert.equal(local.settings.volume, 2);
+});
+
+test('boost permission is limited to media downloads of the asking tab and ends with the page', async () => {
+  const rules = new Map();
+  let receive;
+  let committed;
+  const listener = { addListener() {} };
+  const api = {
+    tabs: { onRemoved: listener, onUpdated: listener, onMoved: listener },
+    webNavigation: { onCommitted: { addListener(callback) { committed = callback; } } },
+    declarativeNetRequest: { async updateSessionRules({ removeRuleIds, addRules = [] }) {
+      for (const id of removeRuleIds) rules.delete(id);
+      for (const rule of addRules) rules.set(rule.id, rule);
+    } },
+    runtime: { onMessage: { addListener(callback) { receive = callback; } } },
+    storage: { local: { async get() { return {}; }, async set() {} },
+      session: { async get() { return { volumeSessionReady: true }; }, async set() {}, async remove() {} } }
+  };
+  runInNewContext(background, { browser: api, URL, console, sendToFrame() {} });
+  const answer = await new Promise((resolve) => receive({ type: 'ALLOW_MEDIA_AUDIO' }, { tab: { id: 42 } }, resolve));
+  assert.equal(answer.allowed, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(rules.get(42).condition)), { tabIds: [42], resourceTypes: ['media'] });
+  committed({ tabId: 42, frameId: 3 });
+  assert.equal(rules.size, 1);
+  committed({ tabId: 42, frameId: 0 });
+  assert.equal(rules.size, 0);
 });

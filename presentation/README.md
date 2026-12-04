@@ -1,10 +1,12 @@
 # VidTune presentation assets
 
-Current version: 0.8.62. UI captures come from an isolated browser with a local video fixture.
+UI captures come from an isolated headless Chrome session with a local video fixture.
 
-- `01-video-control.png`: speed, volume and PiP overview.
-- `02-basic-advanced.png`: Basic and Advanced layouts.
-- `03-make-it-yours.png`: tools, shortcuts and tab preferences.
-- `screenshots/`: current Basic, Advanced, chooser, keyboard settings and site settings.
+- `01-video-control.png`: speed, volume and Picture-in-Picture overview.
+- `02-save-your-way.png`: the All tabs / Per tab / Per site selector.
+- `03-every-tool.png`: each tool and what it is for.
+- `04-hold-for-2x.png`: the hold gesture, with a real capture of the on-video badge over a drawn test scene.
+- `screenshots/`: popup, on-video badge, hold setting, keyboard settings and site settings.
+- `AMO_LISTING.md`: store name, summary and description.
 
 Generate using `npm run build` followed by `node scripts/presentation.js`.

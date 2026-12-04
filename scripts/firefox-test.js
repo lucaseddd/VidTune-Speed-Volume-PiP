@@ -6,6 +6,9 @@ import firefox from 'selenium-webdriver/firefox.js';
 import { installTestAddons } from './firefox-addons.js';
 import { checkPlayerVolume } from './player-volume-test.js';
 
+// Never let Selenium Manager download or install a browser on this machine.
+process.env.SE_AVOID_BROWSER_DOWNLOAD = 'true';
+
 process.env.SE_CACHE_PATH = resolve('work/selenium-cache');
 process.env.SE_AVOID_STATS = 'true';
 await mkdir(process.env.SE_CACHE_PATH, { recursive: true });
