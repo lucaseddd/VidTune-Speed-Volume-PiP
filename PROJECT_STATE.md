@@ -1,5 +1,7 @@
 # Project state
 
+- 2026-12-04: README simplified again (owner: previous picture was pixelated and the page too busy): one high-resolution picture (`presentation/hero.png`), three headline features, details collapsed. Captures are taken at 3x scale.
+
 - 2026-12-04: README reorganised at the owner's request: the "Your video. Your pace." image was removed (and its scene), the page uses the plain popup and badge captures, and the history moved to CHANGELOG.md. Store images renumbered 01-03.
 
 - 2026-12-04 / v0.9.0 release preparation: README rewritten under the name "VidTune - Speed & Volume", presentation images regenerated (fourth image for hold for 2×, captured from the real badge), release v0.9.0 prepared. ROADMAP.md still describes 0.8.2 and was not updated.

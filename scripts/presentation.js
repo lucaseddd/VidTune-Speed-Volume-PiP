@@ -22,7 +22,7 @@ const v=document.querySelector('video');v.srcObject=c.captureStream();v.play()</
 const server = createServer((_request, response) => response.end(fixture));
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const options = new chrome.Options().addArguments('--headless=new', '--no-first-run', '--autoplay-policy=no-user-gesture-required',
-  `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging');
+  `--user-data-dir=${profile}`, '--force-device-scale-factor=3', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging');
 options.enableBidi();
 const driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build();
 try {
@@ -43,6 +43,16 @@ try {
     Buffer.from(await driver.findElement({ css: selector }).takeScreenshot(), 'base64'));
   await ready();
   await shot('.shell', 'popup');
+  // The README picture shows the panel in use.
+  const save = async (speed, volume) => {
+    await driver.executeAsyncScript('const done=arguments[arguments.length-1];chrome.storage.local.set({settings:{scopeMode:"all",speed:arguments[0],volume:arguments[1]}}).then(done)', speed, volume);
+    await driver.navigate().refresh();
+    await ready();
+  };
+  await save(1.5, 2);
+  await driver.wait(async () => await driver.executeScript('return document.getElementById("volume-value").textContent === "200%"'), 5000);
+  await shot('.shell', 'popup-in-use');
+  await save(1, 1);
   await driver.findElement({ css: '[data-scope="site"]' }).click();
   await driver.wait(async () => await driver.executeScript('return document.getElementById("status").textContent.startsWith("Saved for")'), 5000);
   await shot('.shell', 'popup-per-site');
@@ -75,5 +85,19 @@ try {
     await driver.sendAndGetDevToolsCommand('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await writeFile(resolve('presentation', `${name}.png`), Buffer.from(await driver.findElement({ css: '#stage' }).takeScreenshot(), 'base64'));
   }
+  // One simple picture for the README: a video with the panel and the hold label on it.
+  const inUse = await data(resolve(folder, 'popup-in-use.png'));
+  const ridge = (base, height, shift) => {
+    let path = 'M0 600';
+    for (let i = 0; i <= 960; i += 8) path += ` L${i} ${(base - height * Math.abs(Math.sin((i + shift) / 220))).toFixed(1)}`;
+    return `${path} L960 600Z`;
+  };
+  const hero = `<!doctype html><meta charset="utf-8"><style>body{margin:0;font-family:Segoe UI,Arial,sans-serif}#stage{width:960px;height:600px;position:relative;overflow:hidden;border-radius:20px}svg{position:absolute;inset:0}.badge{position:absolute;left:290px;top:34px;transform:translateX(-50%);background:#000a;color:#fff;border-radius:999px;padding:11px 24px;font-size:25px;font-weight:600;white-space:nowrap}.bar{position:absolute;left:30px;width:520px;bottom:34px;height:6px;border-radius:3px;background:#fff4}.bar i{display:block;width:44%;height:6px;border-radius:3px;background:#85b6ff}.panel{position:absolute;right:26px;top:50%;transform:translateY(-50%);width:360px;border-radius:18px;box-shadow:0 24px 70px #000b}</style><div id="stage"><svg width="960" height="600" viewBox="0 0 960 600"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2a52"/><stop offset="1" stop-color="#e08a6a"/></linearGradient></defs><rect width="960" height="600" fill="url(#sky)"/><circle cx="420" cy="270" r="62" fill="#ffd9a0"/><path fill="#4a3f6b" d="${ridge(450, 150, 90)}"/><path fill="#2b2a4a" d="${ridge(520, 120, 380)}"/><path fill="#15182c" d="${ridge(590, 90, 640)}"/></svg><div class="badge">2× ▶▶</div><div class="bar"><i></i></div><img class="panel" src="${inUse}"></div>`;
+  const heroFile = resolve('work/hero.html');
+  await writeFile(heroFile, hero);
+  await driver.get(pathToFileURL(heroFile).href);
+  await driver.sendAndGetDevToolsCommand('Emulation.setDeviceMetricsOverride', { width: 960, height: 600, deviceScaleFactor: 2, mobile: false });
+  await driver.sendAndGetDevToolsCommand('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+  await writeFile(resolve('presentation/hero.png'), Buffer.from(await driver.findElement({ css: '#stage' }).takeScreenshot(), 'base64'));
   console.log(`Captured current UI and ${scenes.length} presentation images at 1280 × 800.`);
 } finally { await driver.quit(); await new Promise(done => server.close(done)); }
