@@ -6,6 +6,9 @@ import edge from 'selenium-webdriver/edge.js';
 import chrome from 'selenium-webdriver/chrome.js';
 import { checkPlayerVolume } from './player-volume-test.js';
 
+// Never let Selenium Manager download or install a browser on this machine.
+process.env.SE_AVOID_BROWSER_DOWNLOAD = 'true';
+
 process.env.SE_CACHE_PATH = resolve('work/selenium-cache');
 process.env.SE_AVOID_STATS = 'true';
 const wav = Buffer.alloc(44 + 480000, 128);

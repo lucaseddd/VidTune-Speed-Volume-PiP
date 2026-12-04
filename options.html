@@ -15,7 +15,6 @@
         <h2 id="speed-title">Speed</h2>
         <p class="hint">Choose how much each press of the speed keys or popup buttons changes playback.</p>
         <label class="field">Speed step <input id="speed-step" type="number" min="0.01" max="2" step="0.01" required><span>× per press</span></label>
-        <label class="stacked">Presets <input id="presets" type="text" spellcheck="false" aria-describedby="presets-help"><small id="presets-help">Enter 3–8 speeds separated by commas, from 0.1× to 16×.</small></label>
         <label class="switch detect-toggle"><input id="auto-detect" type="checkbox"> Detect videos when opening the popup</label>
       </section>
       <section aria-labelledby="shortcuts-title">
@@ -28,8 +27,11 @@
           <label>Picture in Picture <select id="key-pip"></select></label>
         </div>
       </section>
+      <section aria-labelledby="hold-title">
+        <div class="section-heading"><div><h2 id="hold-title">Hold for 2×</h2><p class="hint">Hold Space or the mouse button on a playing video to speed it up, and release to return. YouTube already does this on its own.</p></div><label class="switch"><input id="hold-speed" type="checkbox"> Enable</label></div>
+      </section>
       <section aria-labelledby="seek-title">
-        <div class="section-heading"><div><h2 id="seek-title">Skip backward and forward</h2><p class="hint">Set keyboard shortcuts and the distance to skip. Add skip controls through Choose tools.</p></div><label class="switch"><input id="seek-enabled" type="checkbox"> Enable</label></div>
+        <div class="section-heading"><div><h2 id="seek-title">Skip backward and forward</h2><p class="hint">Jump through a video from the keyboard. Set the keys and the distance to skip.</p></div><label class="switch"><input id="seek-enabled" type="checkbox"> Enable</label></div>
         <label class="field">Jump length <input id="seek-seconds" type="number" min="1" max="60" step="1" required><span>seconds</span></label>
         <div class="shortcut-grid two">
           <label>Backward <select id="key-seek-backward"></select></label>
@@ -40,6 +42,7 @@
       <section aria-labelledby="site-title">
         <h2 id="site-title">This site</h2>
         <p class="hint" id="site-name">Checking the active tab…</p>
+        <p class="hint">Saved speed and volume are used when the popup is set to <strong>Per site</strong>. Disabling a site works in every mode.</p>
         <label class="switch site-toggle"><input id="site-enabled" type="checkbox"> Remember a speed for this site</label>
         <label class="field">Site speed <input id="site-speed" type="number" min="0.1" max="16" step="0.01"><span>×</span></label>
         <label class="switch site-toggle"><input id="site-volume-enabled" type="checkbox"> Remember a volume for this site</label>

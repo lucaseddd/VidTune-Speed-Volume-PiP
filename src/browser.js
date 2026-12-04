@@ -38,7 +38,8 @@ export async function sendToVideo(tabId, message) {
   })));
   const available = probes.filter((result) => result.status === 'fulfilled').map((result) => result.value);
   const candidates = available.filter((frame) => frame.count > 0);
-  candidates.sort((a, b) => Number(b.area > 0) - Number(a.area > 0) || Number(b.playing) - Number(a.playing) || b.area - a.area || a.frameId - b.frameId);
+  candidates.sort((a, b) => Number(b.area > 0) - Number(a.area > 0) || Number(b.playing) - Number(a.playing) ||
+    Number(b.audible) - Number(a.audible) || b.area - a.area || a.frameId - b.frameId);
   const frame = candidates[0] ?? available.find((candidate) => candidate.frameId === 0);
   if (!frame) throw new Error('This page does not allow video controls');
   const state = await sendToFrame(tabId, frame.frameId, message);

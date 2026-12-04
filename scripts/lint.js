@@ -21,14 +21,16 @@ for (const file of files) {
   if (/setInterval\s*\(/.test(source)) throw new Error(`Polling is prohibited: ${file}`);
 }
 const manifest = JSON.parse(await readFile('manifest.json', 'utf8'));
-const expected = ['activeTab', 'scripting', 'storage', 'webNavigation'];
-if (JSON.stringify(manifest.permissions) !== JSON.stringify(expected) || manifest.host_permissions) {
+const expected = ['activeTab', 'scripting', 'storage', 'webNavigation', 'declarativeNetRequestWithHostAccess'];
+if (JSON.stringify(manifest.permissions) !== JSON.stringify(expected) ||
+    JSON.stringify(manifest.host_permissions) !== JSON.stringify(['<all_urls>'])) {
   throw new Error('Unexpected extension permissions');
 }
-if (manifest.content_scripts?.length !== 1 ||
-    JSON.stringify(manifest.content_scripts[0].matches) !== JSON.stringify(['<all_urls>']) ||
-    JSON.stringify(manifest.content_scripts[0].js) !== JSON.stringify(['src/content.js', 'src/shortcuts.js']) ||
-    manifest.content_scripts[0].all_frames !== true) {
+const scripts = [[['src/content.js', 'src/shortcuts.js', 'src/hold.js'], undefined], [['src/media-hook.js'], 'MAIN']];
+if (manifest.content_scripts?.length !== scripts.length || manifest.content_scripts.some((entry, index) =>
+    JSON.stringify(entry.matches) !== JSON.stringify(['<all_urls>']) ||
+    JSON.stringify(entry.js) !== JSON.stringify(scripts[index][0]) ||
+    entry.world !== scripts[index][1] || entry.all_frames !== true)) {
   throw new Error('Unexpected content-script access');
 }
 console.log(`Lint passed (${files.length} JavaScript files, manifest permissions checked).`);

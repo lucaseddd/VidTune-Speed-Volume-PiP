@@ -6,26 +6,52 @@
 
 ![VidTune: speed, volume and Picture-in-Picture](presentation/01-video-control.png)
 
-- **Simple or powerful:** Basic keeps speed and volume close. Advanced adds Audio mono, PiP and independent tab settings. Choose your tools and reset anytime.
-- **Your keys, everywhere:** Click a shortcut to change it. The popup and Settings stay in sync.
-- **One tab, your settings:** Keep speed and volume in that tab, even when the next video starts. Save site preferences when you want them.
-- **Quiet by design:** Basic skips the video overlay and its extra event handlers. No analytics; preferences stay in your browser.
+## Tools
 
-## Preview
+- **Playback speed, 0.1× to 16×:** rush through slow parts or slow down to catch details. One-click presets, a custom value, and A / D / Q keys you can change (the popup and Settings stay in sync).
+- **Volume boost, up to 300%:** hear quiet videos and podcasts clearly, or mute in one click.
+- **Hold for 2×:** hold Space or the mouse button on a video to skim, release to continue.
+- **Audio mono:** both channels in both ears, for a single earbud or one-sided audio.
+- **Picture-in-Picture:** keep the video floating while you do something else.
+- **Save it your way:** **All tabs** shares one speed and volume everywhere, **Per tab** keeps each tab independent, and **Per site** remembers each website. All three survive a browser restart.
 
-| Basic | Advanced |
-| :---: | :---: |
-| ![Basic: speed and volume](presentation/screenshots/basic.png) | ![Advanced: audio mono, PiP and tab controls](presentation/screenshots/advanced.png) |
+No analytics; preferences stay in your browser.
 
-![Choose the controls that work for you](presentation/03-make-it-yours.png)
+![All tabs, Per tab or Per site](presentation/02-save-your-way.png)
+
+![Each tool and what it is for](presentation/03-every-tool.png)
 
 ## Install
 
 Use the browser store for signed installation and automatic updates. The [release](https://github.com/lucaseddd/VidTune-Speed-Volume-PiP/releases/tag/v0.8.63) also includes the source archive, a Chromium build ZIP and a Firefox build. The release notes identify the Firefox signing status.
 
-Some protected videos and restricted pages limit playback controls. Audio boost depends on the player allowing audio processing.
+Protected (DRM) videos and restricted browser pages limit playback controls; protected audio cannot be boosted.
 
 ## Changelog
+
+### 0.9.0
+
+- New **Save for** selector: All tabs, Per tab or Per site. It replaces the "This tab only" switch.
+- All tabs now keeps volume (as well as speed) after a browser restart, and applies saved speed to new pages without needing a click.
+- Open tabs follow speed and volume changes made in another tab.
+- New tabs or sites in Per tab / Per site start at 1× and 100% and leave the player's own volume alone.
+- Saving the Settings page no longer overwrites site values saved after it was opened.
+- New ring-and-play icon.
+- One fixed panel: the Basic layout, the layout picker, Smart Organize and Choose tools were removed. Audio mono and Picture-in-Picture now sit side by side.
+- The popup shows "Waiting for video…" and keeps looking while it is open, instead of reporting that it could not load.
+- Skip backward/forward remains available as keyboard shortcuts in Settings.
+- The selected speed and volume apply to every player on the page, so feeds (Shorts, Reels), replaced players and new episodes keep them, as do pause and seek.
+- The site's own volume slider is no longer overwritten: it works on top of the VidTune level. At 1× and 100% the player's own speed and volume are left alone.
+- Volume boost works with audio players such as generated podcasts, including ones the page never displays, and with videos whose server does not allow audio processing. This needs two new permissions (see the privacy policy).
+- Protected (DRM) players are no longer routed through audio processing, which would silence them.
+- **Hold for 2×:** hold Space or the mouse button on a playing video, on players with or without that gesture of their own; release to return to your speed. A quick tap or click behaves as before, and holding Space no longer makes players flicker between play and pause. It can be turned off in Settings.
+- Live streams play at 1× only while they are close to the live point, where speeding up would stall them.
+- The audio engine sleeps while nothing is playing, so it no longer keeps the sound device busy.
+- Players inside closed components, and players the page never displays, are found without being moved.
+- Media that redirects to another server is prepared before boosting instead of going silent.
+- Keyboard skip on Netflix uses Netflix's own player.
+- After an extension update, the previous copy releases open pages and stops intercepting keys. Shortcuts also ignore text composition and more kinds of text fields.
+- Requires Firefox 140 or later.
 
 ### 0.8.63
 
@@ -64,6 +90,6 @@ npm run package
 
 Firefox, Chromium and source archives are written to `release/`.
 
-Run `npm test`, `npm run lint`, `npm run lint:firefox`, `npm run test:regression` and `npm run test:regression:firefox` after building. The regression suites use isolated headless browser sessions and local media. The older broad Chromium UI suite still contains pre-0.8.62 layout expectations and is not the release gate for this patch.
+Run `npm test`, `npm run lint`, `npm run lint:firefox`, `npm run test:regression` and `npm run test:regression:firefox` after building. The regression suites use isolated headless Chrome and Firefox sessions and local media; they never download a browser. The older broad Chromium UI suite still contains pre-0.8.62 layout expectations and is not the release gate for this patch.
 
 [Privacy](PRIVACY.md) · [Support / issues](https://github.com/lucaseddd/VidTune-Speed-Volume-PiP/issues)

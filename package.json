@@ -1,7 +1,7 @@
 {
   "name": "vidtune",
   "private": true,
-  "version": "0.8.63",
+  "version": "0.9.0",
   "type": "module",
   "description": "Lightweight video controls for the web",
   "scripts": {

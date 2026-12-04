@@ -5,8 +5,8 @@ const form = document.querySelector('#settings-form');
 const feedback = document.querySelector('#feedback');
 const fields = {
   speedStep: document.querySelector('#speed-step'),
-  presets: document.querySelector('#presets'),
   autoDetect: document.querySelector('#auto-detect'),
+  holdSpeed: document.querySelector('#hold-speed'),
   seekEnabled: document.querySelector('#seek-enabled'),
   seekSeconds: document.querySelector('#seek-seconds'),
   siteEnabled: document.querySelector('#site-enabled'),
@@ -45,14 +45,14 @@ function renderProfiles() {
     const speedInput = document.createElement('input');
     speedInput.type = 'number'; speedInput.min = '0.1'; speedInput.max = '16'; speedInput.step = '0.01';
     speedInput.className = 'profile-speed';
-    speedInput.value = settings.siteSpeeds[name] ?? '';
+    speedInput.value = speedInput.defaultValue = settings.siteSpeeds[name] ?? '';
     speed.append(speedInput);
     const volume = document.createElement('label');
     volume.textContent = 'Volume %';
     const volumeInput = document.createElement('input');
     volumeInput.type = 'number'; volumeInput.min = '0'; volumeInput.max = '300'; volumeInput.step = '1';
     volumeInput.className = 'profile-volume';
-    volumeInput.value = settings.siteVolumes[name] == null ? '' : String(settings.siteVolumes[name] * 100);
+    volumeInput.value = volumeInput.defaultValue = settings.siteVolumes[name] == null ? '' : String(settings.siteVolumes[name] * 100);
     volume.append(volumeInput);
     const disabled = document.createElement('label');
     disabled.className = 'switch';
@@ -83,16 +83,6 @@ function validNumber(input, min, max, integer = false) {
   return value;
 }
 
-function presetValues() {
-  const values = fields.presets.value.split(',').map((part) => Number(part.trim()));
-  if (values.length < 3 || values.length > 8 || values.some((number) =>
-    !Number.isFinite(number) || number < 0.1 || number > 16 || Math.abs(Math.round(number * 100) - number * 100) > 1e-6
-  ) || new Set(values).size !== values.length) {
-    throw new Error('Enter 3–8 different preset speeds from 0.1× to 16×, with at most two decimal places.');
-  }
-  return values;
-}
-
 function chosenKeys() {
   const keys = Object.fromEntries(Object.entries(keyFields).map(([name, field]) => [name, field.value || null]));
   const assigned = Object.values(keys).filter(Boolean);
@@ -105,8 +95,8 @@ function chosenKeys() {
 
 function populate() {
   fields.speedStep.value = String(settings.speedStep);
-  fields.presets.value = settings.presets.join(', ');
   fields.autoDetect.checked = settings.autoDetect;
+  fields.holdSpeed.checked = settings.holdSpeed;
   fields.seekEnabled.checked = settings.seekEnabled;
   fields.seekSeconds.value = String(settings.seekSeconds);
   for (const [name, field] of Object.entries(keyFields)) field.value = settings.shortcuts[name] ?? '';
@@ -140,8 +130,10 @@ form.addEventListener('submit', async (event) => {
   try {
     const speedStep = validNumber(fields.speedStep, 0.01, 2);
     const seekSeconds = validNumber(fields.seekSeconds, 1, 60, true);
-    const siteSpeeds = { ...settings.siteSpeeds };
-    const siteVolumes = { ...settings.siteVolumes };
+    // Start from storage: Per site mode may have saved profiles since this page opened.
+    const latest = await loadSettings();
+    const siteSpeeds = { ...latest.siteSpeeds };
+    const siteVolumes = { ...latest.siteVolumes };
     const disabledSites = new Set(settings.disabledSites);
     for (const name of removedProfiles) {
       delete siteSpeeds[name]; delete siteVolumes[name]; disabledSites.delete(name);
@@ -150,10 +142,14 @@ form.addEventListener('submit', async (event) => {
       const name = row.dataset.host;
       const speedInput = row.querySelector('.profile-speed');
       const volumeInput = row.querySelector('.profile-volume');
-      if (speedInput.value.trim()) siteSpeeds[name] = validNumber(speedInput, 0.1, 16);
-      else delete siteSpeeds[name];
-      if (volumeInput.value.trim()) siteVolumes[name] = validNumber(volumeInput, 0, 300) / 100;
-      else delete siteVolumes[name];
+      if (speedInput.value !== speedInput.defaultValue) {
+        if (speedInput.value.trim()) siteSpeeds[name] = validNumber(speedInput, 0.1, 16);
+        else delete siteSpeeds[name];
+      }
+      if (volumeInput.value !== volumeInput.defaultValue) {
+        if (volumeInput.value.trim()) siteVolumes[name] = validNumber(volumeInput, 0, 300) / 100;
+        else delete siteVolumes[name];
+      }
       if (row.querySelector('.profile-disabled').checked) disabledSites.add(name);
       else disabledSites.delete(name);
     }
@@ -166,7 +162,7 @@ form.addEventListener('submit', async (event) => {
       else disabledSites.delete(host);
     }
     const next = {
-      ...await loadSettings(), autoDetect: fields.autoDetect.checked, speedStep, presets: presetValues(), shortcuts: chosenKeys(),
+      ...latest, autoDetect: fields.autoDetect.checked, holdSpeed: fields.holdSpeed.checked, speedStep, shortcuts: chosenKeys(),
       seekEnabled: fields.seekEnabled.checked, seekSeconds, siteSpeeds, siteVolumes,
       disabledSites: [...disabledSites]
     };
