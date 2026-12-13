@@ -50,6 +50,16 @@ async function saveShortcuts(shortcuts) {
   } catch { setStatus('Could not save shortcuts', 'error'); }
 }
 
+// The value sits under the slider thumb and takes the place of an end mark when it gets close.
+function showVolume(volume) {
+  const position = slider.value / slider.max;
+  const scale = volumeValue.parentElement;
+  volumeValue.textContent = formatVolume(volume);
+  scale.style.setProperty('--position', position);
+  scale.classList.toggle('near-start', position < 0.14);
+  scale.classList.toggle('near-end', position > 0.86);
+}
+
 function renderVideoState(state) {
   if (!state || state.error) throw new Error(state?.error || 'Video unavailable');
   videoState = state;
@@ -68,7 +78,7 @@ function renderVideoState(state) {
     button.setAttribute('aria-pressed', String(Number(button.dataset.volume) === state.volume));
   }
   if (document.activeElement !== slider) slider.value = String(volumeToPosition(state.volume));
-  volumeValue.textContent = formatVolume(state.volume);
+  showVolume(state.volume);
   mono.checked = Boolean(state.mono);
   for (const element of controls.querySelectorAll('.speed-stepper button, .speed-presets > *, .volume-presets button, input')) {
     element.disabled = Boolean(state.disabled);
@@ -191,7 +201,7 @@ customInput.addEventListener('keydown', (event) => {
 
 slider.addEventListener('input', () => {
   previewVolume = positionToVolume(slider.value);
-  volumeValue.textContent = formatVolume(previewVolume);
+  showVolume(previewVolume);
   if (!volumeTimer) volumeTimer = setTimeout(() => {
     volumeTimer = null;
     sendVolume(previewVolume, false);
