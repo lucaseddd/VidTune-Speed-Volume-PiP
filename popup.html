@@ -15,7 +15,7 @@
       <button id="open-settings" class="icon-button" type="button" aria-label="Open settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 3-.7 2.5-2 .9L4 5.8 2 9l1.8 1.8v2.4L2 15l2 3.2 2.3-.6 2 .9L9 21h6l.7-2.5 2-.9 2.3.6 2-3.2-1.8-1.8v-2.4L22 9l-2-3.2-2.3.6-2-.9L15 3Z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </header>
     <div class="scope-bar">
-      <span id="scope-label">Save for</span>
+      <span id="scope-label">Mode</span>
       <div id="scope-mode" role="group" aria-labelledby="scope-label">
         <button type="button" data-scope="all" aria-pressed="true" title="One speed and volume for every tab">All tabs</button>
         <button type="button" data-scope="tab" aria-pressed="false" title="Each tab keeps its own. New tabs start at 1× and 100%">Per tab</button>
@@ -47,13 +47,14 @@
         </div>
       </section>
       <section class="volume-section" aria-labelledby="volume-title">
-        <div class="volume-heading">
-          <h2 id="volume-title">Volume boost</h2>
-          <div id="volume-presets" class="volume-presets" aria-label="Quick volume levels"><button type="button" data-volume="0">Mute</button><button type="button" data-volume="1">100%</button><button type="button" data-volume="2">200%</button><button type="button" data-volume="3">300%</button></div>
-          <output id="volume-value">100%</output>
-        </div>
+        <h2 id="volume-title">Volume boost</h2>
         <input id="volume-slider" type="range" min="0" max="200" step="1" value="100" aria-label="Video volume">
-        <div class="volume-marks" aria-hidden="true"><span>0%</span><span>100%</span><span>300%</span></div>
+        <div class="volume-scale">
+          <span aria-hidden="true">0%</span>
+          <output id="volume-value" for="volume-slider">100%</output>
+          <span aria-hidden="true">300%</span>
+        </div>
+        <div id="volume-presets" class="volume-presets" aria-label="Quick volume levels"><button type="button" data-volume="0">Mute</button><button type="button" data-volume="1">100%</button><button type="button" data-volume="2">200%</button><button type="button" data-volume="3">300%</button></div>
       </section>
       <section class="tools-section" aria-label="Video tools">
         <label class="tool" title="Play left and right channels together in both ears">
